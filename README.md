@@ -14,10 +14,10 @@ Against canvaskit-wasm 0.41.1, the "full" build that React Native Skia draws wit
 
 | Scene | canvaskit-wasm | skia-wasm | |
 | --- | ---: | ---: | --- |
-| 10,000 rounded rects | 6.39 | 5.68 | 1.1x faster |
-| 1,000 rects with a runtime shader | 2.11 | 0.78 | 2.7x faster |
-| 200 animated paths | 1.08 | 0.42 | 2.6x faster |
-| 2,000 images | 1.50 | 1.53 | the same |
+| 10,000 rounded rects | 6.39 | 5.68 | **1.1x faster** |
+| 1,000 rects with a runtime shader | 2.11 | 0.78 | **2.7x faster** |
+| 200 animated paths | 1.08 | 0.42 | **2.6x faster** |
+| 2,000 images | 1.50 | 1.53 | **Same** |
 
 On a Galaxy S25 Edge kept hot, the 10,000 rects run at 58 frames per second, against 55 for canvaskit-wasm. [BENCHMARK.md](./BENCHMARK.md) has the method and the other figures.
 
@@ -107,7 +107,7 @@ Left out for now: vertices and atlases, placeholders and font fallback in paragr
 - `tests/`: a page with a tile per feature, checked by reading pixels back with WebGPU.
 - `src/__tests__/`: scenes drawn by the built package in Node, on Dawn ([webgpu](https://www.npmjs.com/package/webgpu)), and compared by jest with the PNGs of `src/__tests__/snapshots`.
 - `bench/`: four scenes drawn by `canvaskit-wasm` and by this library, in Chrome on this machine or on a phone over adb. `bench/results/` holds the runs that [BENCHMARK.md](./BENCHMARK.md) reports.
-- `docs/`: the documentation site: two guides, then examples. Its home page is drawn by the library: Skia draws the page into two textures and a WebGPU pass draws a ribbon between them, over the page and behind the word "skia", the subtitle and the buttons (`docs/hero/hero.ts`). `docs/examples/` holds one module per example, type checked and linted with the rest of the repository. The site itself is a standalone project (`cd docs && yarn install && yarn dev`).
+- `docs/`: the documentation site: two guides, then examples. Its home page is drawn by the library: Skia draws the page into two textures and a WebGPU pass draws a ribbon between them, over the page and behind the word "Skia", the subtitle and the buttons (`docs/hero/hero.ts`). `docs/examples/` holds one module per example, type checked and linted with the rest of the repository. The site itself is a standalone project (`cd docs && yarn install && yarn dev`).
 
 An earlier version also had a retained API, a display list: a scene recorded once as a program, and animated by writing numbers into a block of wasm memory. It was removed because it cost the same as the calls it replaced, on every scene measured. BENCHMARK.md has the figures, and the last commit with the code is `e1c6a31`.
 
