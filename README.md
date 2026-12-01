@@ -8,6 +8,12 @@ Skia's Graphite renderer runs on a `GPUDevice` of yours, through Dawn's WebGPU b
 
 **Documentation:** [wcandillon.github.io/skia-wasm](https://wcandillon.github.io/skia-wasm/docs/). Two short guides ([getting started](https://wcandillon.github.io/skia-wasm/docs/getting-started/) and [conventions](https://wcandillon.github.io/skia-wasm/docs/conventions/)), a [headless](https://wcandillon.github.io/skia-wasm/docs/headless/) guide, then examples that run live above their code.
 
+## Performance
+
+On the four scenes of the benchmark, skia-wasm spends as little or less time on the main thread than canvaskit-wasm: 2.7x less on 1,000 rects with a runtime shader and on 200 animated paths, 1.1x less on 10,000 rounded rects, and the same on 2,000 images (M5 Max, Chrome 158). On a Galaxy S25 Edge, kept hot, it draws the 10,000 rects at 58 frames per second, against 55 for canvaskit-wasm. [BENCHMARK.md](./BENCHMARK.md) has the figures and how they were measured.
+
+Most of it comes from storage buffers, which batch thousands of draws into a few instanced ones, in every browser with WebGPU. Immediates, where the browser has them (Chrome 149 and later), add the rest.
+
 ## Installing
 
 ```sh
@@ -133,7 +139,7 @@ emdawnwebgpu/    WebGPU headers and JS library, generated from the pinned Dawn
 metadata.json    Emscripten version, flags and defines a consumer has to match
 ```
 
-`binaries.json` pins one build by URL and SHA-256: an asset of a `skia-wasm-*` [release of React Native Skia](https://github.com/wcandillon/react-native-skia/releases/tag/skia-wasm-m158). `scripts/skia.ts` downloads it once, checks it and unpacks it in the user cache. To link a local build instead:
+`binaries.json` pins one build by URL and SHA-256: an asset of a `skia-wasm-*` [release of React Native Skia](https://github.com/wcandillon/react-native-skia/releases/tag/skia-wasm-m158a). `scripts/skia.ts` downloads it once, checks it and unpacks it in the user cache. To link a local build instead:
 
 ```sh
 export SKIA_WASM_ARCHIVES=/path/to/react-native-skia/packages/skia/libs/wasm
@@ -145,6 +151,7 @@ Dawn itself is not in the archives. The browser implements WebGPU; `emdawnwebgpu
 
 ## Notes on this build of Skia
 
+- Storage buffers and immediates are on, where Skia turns them off in wasm builds: storage buffers whenever the device has four per stage, immediates whenever it reports `maxImmediateSize` (Chrome 149 and later). React Native Skia's `graphite-wasm-storage-buffers-immediates.patch` does it, from `skia-wasm-m158a` on.
 - The Graphite context is created without a tick function, so it never blocks: no Asyncify, no JSPI. Synchronous readbacks are not available; GPU work completes from the browser's event loop.
 - Graphite only draws GPU images. A CPU image needs `SkImages::TextureFromImage()`.
 - There are no system fonts. Typefaces come from bytes, through `SkFontMgr_New_Custom_Empty()`.
