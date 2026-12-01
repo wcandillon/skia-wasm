@@ -43,11 +43,25 @@ export interface InitOptions {
   /** The device Skia draws with: every surface of `sk` is on it. */
   device: GPUDevice;
   /**
-   * The Emscripten module built from src/cpp: its URL or its factory.
-   * Defaults to skia-wasm.js next to this file.
+   * The Emscripten module built from src/cpp: the URL of skia-wasm.js (its
+   * skia-wasm.wasm is looked for next to it), or its factory (the default
+   * export of skia-wasm/skia-wasm.js, to give it options). Defaults to
+   * skia-wasm.js next to this file.
    */
   module?: string | ModuleFactory;
 }
+
+/**
+ * import() of a URL known at run time. Through Function: a bundler sees no
+ * import() with a computed specifier, which some (Metro) refuse to bundle.
+ */
+const importAtRunTime = new Function("url", "return import(url)") as (
+  url: string
+) => Promise<{
+  default: (options: {
+    locateFile: (file: string) => string;
+  }) => Promise<WasmModule>;
+}>;
 
 const kindOfUniform = (type: string, count: number): UniformKind => {
   if (count > 1) {
@@ -266,10 +280,14 @@ export class Skia {
     let factory: ModuleFactory;
     if (typeof options.module === "function") {
       factory = options.module;
+    } else if (typeof options.module === "string") {
+      const url = options.module;
+      const { default: make } = await importAtRunTime(url);
+      factory = () =>
+        make({ locateFile: (file: string) => new URL(file, url).href });
     } else {
-      const url =
-        options.module ?? new URL("./skia-wasm.js", import.meta.url).href;
-      factory = (await import(/* @vite-ignore */ url)).default;
+      // A literal specifier: bundlers (Metro among them) refuse a computed one.
+      factory = (await import("./skia-wasm.js")).default;
     }
     const module = await factory();
     if (!module._sk_init(module.WebGPU.importJsDevice(options.device))) {
