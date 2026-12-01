@@ -98,9 +98,13 @@ public:
     if (const auto rect = props.rect.get(values)) {
       ctx->canvas->drawRect(rect.value(), ctx->getPaint());
     } else {
+      const auto width = props.width.get(values);
+      const auto height = props.height.get(values);
+      if (!width.has_value() || !height.has_value()) {
+        throw std::runtime_error("Invalid properties received for Rect");
+      }
       auto rct = SkRect::MakeXYWH(props.x.get(values), props.y.get(values),
-                                  props.width.get(values).value(),
-                                  props.height.get(values).value());
+                                  width.value(), height.value());
       ctx->canvas->drawRect(rct, ctx->getPaint());
     }
   }
@@ -349,9 +353,9 @@ public:
       // the text up to the last of them would take a byte count that UTF-8
       // does not give.
       auto x = SkSpan(rsx.data(), rsx.size());
-      auto blob = SkTextBlob::MakeFromRSXform(
-          glyphIds.data(), rsx.size() * sizeof(SkGlyphID), x, *font,
-          SkTextEncoding::kGlyphID);
+      auto blob = SkTextBlob::MakeFromRSXform(glyphIds.data(),
+                                              rsx.size() * sizeof(SkGlyphID), x,
+                                              *font, SkTextEncoding::kGlyphID);
       ctx->canvas->drawTextBlob(blob, 0, 0, ctx->getPaint());
     }
   }
