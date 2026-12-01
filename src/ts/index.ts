@@ -39,9 +39,8 @@ export type {
 } from "./text";
 export { Picture, PictureRecorder } from "./picture";
 export type { PictureShaderOptions } from "./picture";
-export { NativeObject, Scratch, readText, ref, refOrNull } from "./native";
-export type { Matrix, Runtime } from "./native";
-export { allocateString, lastError, readString } from "./module";
+export { NativeObject } from "./native";
+export type { Matrix } from "./native";
 export type {
   BlendModeName,
   BlurStyle,
