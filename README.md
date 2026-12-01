@@ -29,9 +29,9 @@ It is also a smaller download. The wasm and the JavaScript that loads it:
 | --- | ---: | ---: | ---: |
 | canvaskit-wasm, full | 7.83 MB | 3.13 MB | 2.42 MB |
 | canvaskit-wasm, default | 6.95 MB | 2.80 MB | 2.17 MB |
-| skia-wasm | 6.78 MB | 2.42 MB | 1.78 MB |
+| skia-wasm | 6.41 MB | 2.30 MB | 1.71 MB |
 
-That is with paragraphs and HarfBuzz shaping, PNG, JPEG and WebP encoding, Skottie, SVG documents, and the [recorder](#the-recorder).
+That is with paragraphs and HarfBuzz shaping, PNG, JPEG and WebP encoding, Skottie and SVG documents.
 
 ## Installing
 
@@ -99,42 +99,10 @@ What it covers:
 
 Left out of this API for now: vertices and atlases, placeholders and font fallback in paragraphs, SVG documents and Skottie. The module has exports for all of them, written for React Native Skia's web API (`src/cpp/rn_*.cpp`), but no TypeScript wrappers yet.
 
-## The recorder
-
-The module also ships a recorder: a retained way to draw, made to cut the cost of crossing between JavaScript and wasm. A scene is recorded once, and a frame replays it from C++.
-
-- **Recording** happens once per change of the scene. Each node is one call, and its props cross as one JS value, which the recorder reads in C++: colors are parsed, and paints, shaders and filters are built there.
-- **A frame** is two calls, whatever the size of the scene: `sk_recorder_apply_updates()` reads the values that animate the recording, then `sk_recorder_play()` draws it on a canvas. A prop that is not animated never crosses again.
-
-So the calls of a frame grow with the number of animated values, not with the number of draws. No figure is published for it yet: the benchmark of this repository draws with the immediate API only.
-
-It is the recorder of React Native Skia, the same C++ that its `<Canvas>` records a scene with on iOS and Android, and for the same reason: there, the boundary is JSI, and a frame that replays a recording does not cross it per draw. React Native Skia's web renderer draws with this one ([react-native-skia#4566](https://github.com/wcandillon/react-native-skia/pull/4566)), so its scenes run the same code on the three platforms.
-
-It has no TypeScript wrapper yet. It is a set of C exports on the module (`skia-wasm/skia-wasm.js`, typed by `WasmModule`):
-
-| Export | |
-| --- | --- |
-| `sk_recorder_new`, `sk_recorder_delete` | A recording. |
-| `sk_recorder_draw`, `sk_recorder_draw_box` | A drawing command, with its props. |
-| `sk_recorder_save_group`, `sk_recorder_save_paint`, `sk_recorder_push`, `sk_recorder_command` | Groups, paints, the shaders and filters declared under them, and the commands without props. |
-| `sk_recorder_take_shared_values` | The shared values the recording reads, in the order their updates are expected. |
-| `sk_recorder_apply_updates`, `sk_recorder_read_shared_values` | Reads the values of a frame into the recording. |
-| `sk_recorder_play`, `sk_recorder_make_picture` | Draws the recording on a canvas, or into a picture. |
-
-Three conventions:
-
-- **Props are JS values.** `module.Emval.toHandle(props)` makes a handle, and the export that receives it takes it over: there is nothing to release.
-- **Objects are found by type and pointer.** A path, an image or a shader in a prop is a JS object with `__typename__` and `pointer`, the number the exports of this module know it by. `src/cpp/rnskia-web/RNWebObjects.h` lists the types.
-- **Errors.** A call that fails returns 0, and `sk_last_error()` has the message (`lastError(module)`). The recorder reports invalid props with C++ exceptions, which the exports catch.
-
-`src/cpp/recorder.cpp` documents each export.
-
 ## Layout
 
-- `src/cpp/`: the Graphite context (`context.cpp`), the table of images and runtime effects (`resources.h`, `api.cpp`), and one file of C exports per area: `canvas.cpp`, `paint.cpp`, `path.cpp`, `text.cpp` and `image.cpp`. None of them uses embind.
-- `src/cpp/recorder.cpp`, `src/cpp/rn_*.cpp`: the recorder (`sk_recorder_*`), and the exports that React Native Skia's web API needs beyond the files above (paths, effects, runtime effects, text and paragraphs, vertices, SVG, Skottie).
-- `src/cpp/rnskia/`: the sources of the recorder, copied verbatim from a React Native Skia checkout by `yarn sync-rnskia <checkout>`. Not edited here.
-- `src/cpp/rnskia-web/`: what the recorder includes of React Native Skia's JSI bindings: a facade of JSI over `emscripten::val`, which is the one use of embind, and the unwrapping of the objects of the web API (`RNWebObjects.h`).
+- `src/cpp/`: the Graphite context (`context.cpp`), the table of images and runtime effects (`resources.h`, `api.cpp`), and one file of C exports per area: `canvas.cpp`, `paint.cpp`, `path.cpp`, `text.cpp` and `image.cpp`. No embind.
+- `src/cpp/rn_*.cpp`: the exports that React Native Skia's web API needs beyond the files above (paths, effects, runtime effects, text and paragraphs, vertices and atlases, SVG, Skottie). Three headers come from React Native Skia: `rn_atlas.h`, `rn_blend_modes.h` and `rn_uniforms.h`.
 - `src/ts/`: one file per kind of object (`canvas.ts`, `paint.ts`, `path.ts`, `effects.ts`, `text.ts`, `picture.ts`), with `color.ts` for CSS colors and `native.ts` for lifetimes.
 - `src/ts/exports.ts`: the typed list of the C exports, written by `yarn generate-exports` from `src/cpp`, so that a call with the wrong number of arguments does not compile.
 - `tests/`: a page with a tile per feature, checked by reading pixels back with WebGPU.
@@ -142,7 +110,7 @@ Three conventions:
 - `bench/`: four scenes drawn by `canvaskit-wasm` and by this library, in Chrome on this machine or on a phone over adb. `bench/results/` holds the runs that [BENCHMARK.md](./BENCHMARK.md) reports.
 - `docs/`: the documentation site: two guides, then examples. Its home page is drawn by the library: Skia draws the page into two textures and a WebGPU pass draws a ribbon between them, over the page and behind the word "Skia", the subtitle and the buttons (`docs/hero/hero.ts`). `docs/examples/` holds one module per example, type checked and linted with the rest of the repository. The site itself is a standalone project (`cd docs && yarn install && yarn dev`).
 
-An earlier version also had a retained API, a display list: a scene recorded once as a program, and animated by writing numbers into a block of wasm memory. It was removed because it cost the same as the calls it replaced, on every scene measured. BENCHMARK.md has the figures, and the last commit with the code is `e1c6a31`. The [recorder](#the-recorder) is a different design: it takes whole props objects and builds paints, shaders and filters in C++, where the display list only held the numbers of calls already made one at a time.
+An earlier version also had a retained API, a display list: a scene recorded once as a program, and animated by writing numbers into a block of wasm memory. It was removed because it cost the same as the calls it replaced, on every scene measured. BENCHMARK.md has the figures, and the last commit with the code is `e1c6a31`.
 
 ## Building
 
@@ -200,8 +168,6 @@ export SKIA_WASM_ARCHIVES=/path/to/react-native-skia/packages/skia/libs/wasm
 ```
 
 Three things have to match what `metadata.json` records, because they change the layout of Skia's types and the features of the object files: the Emscripten release, the compiler flags (`-fno-exceptions`, `-fno-rtti`, no pthreads) and the preprocessor defines. The build scripts read them from the metadata.
-
-One exception: the sources of this repository are compiled with wasm exceptions (`-fwasm-exceptions` in place of `-fno-exceptions`), because the recorder reports invalid props by throwing. That only links with archives whose `setjmp` is wasm's too (`-sSUPPORT_LONGJMP=wasm`, for FreeType and libpng): `skia-wasm-m158b` and later.
 
 Dawn itself is not in the archives. The browser implements WebGPU; `emdawnwebgpu/` provides `webgpu.h`, `webgpu_cpp.h` and the JavaScript glue, added at link time.
 
