@@ -153,7 +153,7 @@ Where the time went on the phone's rects: the submit fell from 28.5 ms to 0.52 m
 The experiment's switch is not what shipped. React Native Skia's [`graphite-wasm-storage-buffers-immediates.patch`](https://github.com/wcandillon/react-native-skia/commit/f7dfc1b738af6dfe4b8f2acbc6eac78c2a342342) turns storage buffers on whenever the device has four per stage (vertex and fragment), and immediates whenever it reports a `maxImmediateSize` of 32 bytes or more. It is in the archives [`skia-wasm-m158a`](https://github.com/wcandillon/react-native-skia/releases/tag/skia-wasm-m158a), which `binaries.json` pins.
 
 - **Browsers.** Storage buffers are core WebGPU: every browser that has WebGPU has them. Immediates are optional: Chrome 149 and later have them (and give a device 64 bytes without asking), Firefox did not as of August 2026, and nothing published says that Safari does. Without them, a browser gets the S column above, which is most of the gain.
-- **The WGSL feature is not queried.** emdawnwebgpu answers `HasWGSLLanguageFeature` by reading `navigator.gpu`, which Node does not have: the snapshot tests failed on it. A browser without immediates leaves `maxImmediateSize` undefined, which is enough.
+- **The WGSL feature is not queried.** emdawnwebgpu answers `HasWGSLLanguageFeature` by reading `navigator.gpu`, which Node does not have: the snapshot tests failed on it. A browser without immediates does not report `maxImmediateSize`, which emdawnwebgpu reads as 0, so the check on the limit is enough.
 
 Run again with the released archives, on the laptop, as the I column (spin load, 300 frames, orders KI and IK, `m158a-laptop-spin.json`):
 
