@@ -1,12 +1,14 @@
 ---
 title: Headless
-description: Draw without a page, in Node on Dawn, and save the result as a PNG.
+description: Draw without a page, in Node on Dawn or on the CPU, and save the result as a PNG.
 ---
 
 Skia Wasm draws on any `GPUDevice`, not only the one of a page. Outside a browser, a WebGPU implementation provides it:
 
 - **Node**, with [Dawn's bindings](https://www.npmjs.com/package/webgpu) (the `webgpu` package). This is how the pixel tests of this repository run, and it works well.
 - **Deno**, which implements WebGPU with [wgpu](https://wgpu.rs). It is expected to work well too: wgpu is also the implementation of Firefox, where Skia Wasm runs.
+
+Without a GPU, Skia Wasm can also draw [on the CPU](#on-the-cpu).
 
 There is no canvas to draw to: draw to an offscreen surface, or to a `GPUTexture` of yours, then read its pixels or encode them.
 
@@ -58,6 +60,33 @@ device.destroy();
 `image.readPixels()` gives the RGBA pixels instead of a file, and `sk.surface(texture)` draws to a texture you made with `device.createTexture()`, as the [pixel tests](https://github.com/wcandillon/skia-wasm/tree/main/src/__tests__) do.
 
 Fonts work as in a browser: read the file and pass its bytes to `sk.typeface()`. There are no system fonts.
+
+## On the CPU
+
+`Skia.initCPU()` takes the place of `Skia.init()`, and needs neither a GPU nor the `webgpu` package:
+
+```ts
+import { readFile, writeFile } from "node:fs/promises";
+
+import { Skia } from "skia-wasm";
+
+const { default: factory } = await import("skia-wasm/skia-wasm.js");
+const wasmBinary = await readFile(
+  new URL(import.meta.resolve("skia-wasm/skia-wasm.wasm"))
+);
+const sk = await Skia.initCPU({ module: () => factory({ wasmBinary }) });
+
+const surface = sk.offscreenSurface(512, 512);
+const canvas = surface.getCanvas();
+canvas.clear("white");
+canvas.drawCircle(256, 256, 128, sk.paint({ color: "#3b82f6" }));
+surface.flush();
+await writeFile("circle.png", await surface.snapshot().encode("png"));
+```
+
+The rest of the API is the same, except for what belongs to a `GPUDevice`: `sk.surface()`, `sk.texture()` and `sk.device` throw. `sk.backend` says which of the two draws.
+
+This is the CPU renderer of Skia, not Graphite: edges and blurs differ slightly. It draws the same pixels on every machine, which suits snapshot tests. Large areas of gradients and runtime shaders are slow, as this build has no SIMD.
 
 ## Deno
 

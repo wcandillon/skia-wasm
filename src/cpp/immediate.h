@@ -71,7 +71,7 @@ inline sk_sp<SkImage> imageOf(uint32_t handle) {
 // Stores an image and returns its handle, or zero.
 inline uint32_t storeImage(sk_sp<SkImage> image) {
   if (!image) {
-    setError("Graphite did not create the image.");
+    setError("Skia did not create the image.");
     return 0;
   }
   return Context::Get()->store().add(

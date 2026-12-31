@@ -53,7 +53,7 @@ const char* uniformType(SkRuntimeEffect::Uniform::Type type) {
 
 uint32_t addImage(sk_sp<SkImage> image, wgpu::Texture texture = nullptr) {
   if (!image) {
-    skwasm::setError("Graphite did not create the image.");
+    skwasm::setError("Skia did not create the image.");
     return 0;
   }
   return Context::Get()->store().add(
@@ -67,6 +67,9 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE int sk_init(WGPUDevice device) {
   return Context::Init(device) ? 1 : 0;
 }
+
+// Draws on the CPU: no device.
+EMSCRIPTEN_KEEPALIVE int sk_init_cpu() { return Context::InitCPU() ? 1 : 0; }
 
 EMSCRIPTEN_KEEPALIVE const char* sk_last_error() {
   return skwasm::lastError();
@@ -112,7 +115,7 @@ EMSCRIPTEN_KEEPALIVE const char* sk_effect_describe(uint32_t handle) {
   return gDescription.c_str();
 }
 
-// Decodes an encoded image and uploads it: Graphite only draws GPU images.
+// Decodes an encoded image, and uploads it for Graphite.
 EMSCRIPTEN_KEEPALIVE uint32_t sk_image_decode(const uint8_t* bytes,
                                               size_t length) {
   sk_sp<SkImage> decoded =
@@ -121,14 +124,17 @@ EMSCRIPTEN_KEEPALIVE uint32_t sk_image_decode(const uint8_t* bytes,
     skwasm::setError("The image could not be decoded.");
     return 0;
   }
-  return addImage(
-      SkImages::TextureFromImage(Context::Get()->recorder(), decoded.get()));
+  return addImage(Context::Get()->makeDrawable(decoded));
 }
 
 // `texture` comes from WebGPU.importJsTexture(); its reference is taken over.
 EMSCRIPTEN_KEEPALIVE uint32_t sk_image_from_texture(WGPUTexture cTexture,
                                                     int opaque) {
   wgpu::Texture texture = wgpu::Texture::Acquire(cTexture);
+  if (!Context::Get()->recorder()) {
+    skwasm::setError("Skia draws on the CPU: it has no textures.");
+    return 0;
+  }
   return addImage(
       SkImages::WrapTexture(
           Context::Get()->recorder(),

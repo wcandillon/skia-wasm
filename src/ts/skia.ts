@@ -40,14 +40,17 @@ export interface SurfaceOptions {
   pixelRatio?: number;
 }
 
-export interface InitOptions {
-  /** The device Skia draws with: every surface of `sk` is on it. */
-  device: GPUDevice;
+export interface InitCPUOptions {
   /**
    * The Emscripten module built from src/cpp: its URL or its factory.
    * Defaults to skia-wasm.js next to this file.
    */
   module?: string | ModuleFactory;
+}
+
+export interface InitOptions extends InitCPUOptions {
+  /** The device Skia draws with: every surface of `sk` is on it. */
+  device: GPUDevice;
 }
 
 const kindOfUniform = (type: string, count: number): UniformKind => {
@@ -171,8 +174,8 @@ export class Surface {
 }
 
 /**
- * A surface whose texture Skia owns: for drawing something once and using
- * the result as an image.
+ * A surface that Skia owns the pixels of, a texture or, on the CPU, memory: for
+ * drawing something once and using the result as an image.
  */
 export class OffscreenSurface extends NativeObject {
   private readonly canvas: Canvas;
@@ -205,7 +208,7 @@ export class OffscreenSurface extends NativeObject {
     return this.canvas;
   }
 
-  /** Sends what was drawn to the GPU. */
+  /** Sends what was drawn to the GPU. On the CPU, it is drawn already. */
   flush() {
     const { module } = this.runtime;
     if (module._sk_submit() === 0) {
@@ -233,8 +236,8 @@ export class OffscreenSurface extends NativeObject {
 }
 
 /**
- * Skia Graphite on the page's GPUDevice: the context that everything else
- * comes from. It has no canvas of its own: surface() gives one surface
+ * Skia Graphite on the page's GPUDevice, or Skia on the CPU: the context that
+ * everything else comes from. It has no canvas of its own: surface() gives one surface
  * per canvas or texture, as many as the page needs.
  */
 export class Skia {
@@ -253,7 +256,7 @@ export class Skia {
   private constructor(
     /** The Emscripten module, for code that needs its other exports. */
     readonly module: WasmModule,
-    readonly device: GPUDevice
+    private readonly gpuDevice: GPUDevice | null
   ) {
     this.runtime = { module, scratch: new Scratch(module) };
     this.shaders = shaders(this.runtime);
@@ -272,6 +275,37 @@ export class Skia {
     return new Skia(module, options.device);
   }
 
+  /**
+   * Skia without a GPU: it draws on the CPU, and needs no WebGPU. It has
+   * offscreen surfaces only, whose snapshots are read or encoded. surface()
+   * and texture(), which take what belongs to a GPUDevice, throw.
+   *
+   * This isn't Graphite: antialiasing and blurs differ slightly.
+   */
+  static async initCPU(options: InitCPUOptions = {}) {
+    const factory = await loadModule(options.module);
+    const module = await factory();
+    if (!module._sk_init_cpu()) {
+      throw new Error(lastError(module));
+    }
+    return new Skia(module, null);
+  }
+
+  /** What draws: Graphite on a GPUDevice, or the CPU. */
+  get backend(): "webgpu" | "cpu" {
+    return this.gpuDevice === null ? "cpu" : "webgpu";
+  }
+
+  /** The device of init(). Throws on the CPU, which has none. */
+  get device() {
+    if (this.gpuDevice === null) {
+      throw new Error(
+        "Skia draws on the CPU, without a GPUDevice: draw to sk.offscreenSurface(), or call Skia.init({ device })."
+      );
+    }
+    return this.gpuDevice;
+  }
+
   // ---- Surfaces. Any number of them, all on the device of init(): what is
   // made by `sk` can be drawn to every one.
 
@@ -287,6 +321,7 @@ export class Skia {
     target: HTMLCanvasElement | OffscreenCanvas | GPUTexture,
     options: SurfaceOptions = {}
   ) {
+    const { device } = this;
     const { pixelRatio } = options;
     if (!("getContext" in target)) {
       // The pixels of a texture are what they are: only the units change.
@@ -337,7 +372,7 @@ export class Skia {
       throw new Error("The canvas has no WebGPU context.");
     }
     context.configure({
-      device: this.device,
+      device,
       format: navigator.gpu.getPreferredCanvasFormat(),
       // Graphite samples its targets for some blends; COPY_SRC lets the page
       // read the canvas back.
@@ -518,7 +553,7 @@ export class Skia {
     );
   }
 
-  /** Decodes an encoded image (PNG, JPEG, WebP) and uploads it to the GPU. */
+  /** Decodes an encoded image (PNG, JPEG, WebP), and uploads it to the GPU. */
   async image(encoded: ArrayBuffer | Uint8Array) {
     const { module } = this;
     const bytes =
@@ -539,6 +574,8 @@ export class Skia {
    */
   texture(texture: GPUTexture, { opaque = false } = {}) {
     const { module } = this;
+    // Throws on the CPU.
+    void this.device;
     const handle = module._sk_image_from_texture(
       module.WebGPU.importJsTexture(texture),
       opaque ? 1 : 0

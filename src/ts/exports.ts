@@ -8,6 +8,7 @@
 export interface Exports {
   // api.cpp
   _sk_init(device: number): number;
+  _sk_init_cpu(): number;
   _sk_last_error(): number;
   _sk_effect_create(sksl: number): number;
   _sk_effect_describe(handle: number): number;

@@ -42,8 +42,7 @@ EMSCRIPTEN_KEEPALIVE void sk_shape_blob_delete(rnshapeblob::Blob* blob) {
   delete blob;
 }
 
-// The atlas: premultiplied RGBA, uploaded since Graphite only draws GPU
-// images. 0 if Graphite did not make the texture.
+// The atlas: premultiplied RGBA. 0 if Skia did not make the image.
 EMSCRIPTEN_KEEPALIVE int sk_shape_blob_set_atlas(rnshapeblob::Blob* blob,
                                                  const uint8_t* pixels,
                                                  int width,
@@ -53,13 +52,10 @@ EMSCRIPTEN_KEEPALIVE int sk_shape_blob_set_atlas(rnshapeblob::Blob* blob,
                         kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
   sk_sp<SkImage> raster =
       SkImages::RasterFromPixmapCopy(SkPixmap(info, pixels, width * 4));
-  sk_sp<SkImage> image =
-      raster ? SkImages::TextureFromImage(skwasm::Context::Get()->recorder(),
-                                          raster.get())
-             : nullptr;
+  sk_sp<SkImage> image = skwasm::Context::Get()->makeDrawable(raster);
   if (!image) {
     blob->atlas = nullptr;
-    skwasm::setError("Graphite did not create the atlas of the ShapeBlob.");
+    skwasm::setError("Skia did not create the atlas of the ShapeBlob.");
     return 0;
   }
   blob->atlas = image->makeShader(SkTileMode::kClamp, SkTileMode::kClamp,
