@@ -127,10 +127,12 @@ export const setup = async (): Promise<Setup> => {
   };
 
   const dispose = async () => {
-    // Skia logs an error for the uploads that are still pending.
-    while (sk.tick()) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
+    // Skia maps its upload buffers again once the GPU is done with them, and
+    // logs an error if the device goes away in between.
+    await device.queue.onSubmittedWorkDone();
+    sk.tick();
+    await device.queue.onSubmittedWorkDone();
+    await new Promise((resolve) => setTimeout(resolve, 50));
     device.destroy();
   };
   return { sk, device, draw, dispose };
