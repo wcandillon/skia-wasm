@@ -145,6 +145,20 @@ export class Image extends Resource {
   }
 
   /**
+   * Another image of the same pixels, with mipmaps: the "mipmap" sampling
+   * needs them to draw the image smaller without aliasing. The CPU makes them
+   * when it draws, if they are missing.
+   */
+  withMipmaps() {
+    const { module } = this.runtime;
+    const handle = module._sk_image_with_mipmaps(this.handle);
+    if (handle === 0) {
+      throw new Error(lastError(module));
+    }
+    return new Image(this.runtime, handle);
+  }
+
+  /**
    * Its pixels: RGBA, unpremultiplied, row by row. The GPU answers later,
    * hence the promise.
    */

@@ -29,7 +29,7 @@ export interface Setup {
     height: number,
     scene: (canvas: Library.Canvas) => void | Promise<void>
   ) => Promise<Pixels>;
-  dispose: () => void;
+  dispose: () => Promise<void>;
 }
 
 /** The files that are published, not the sources. */
@@ -126,5 +126,14 @@ export const setup = async (): Promise<Setup> => {
     return { width, height, data };
   };
 
-  return { sk, device, draw, dispose: () => device.destroy() };
+  const dispose = async () => {
+    // Skia maps its upload buffers again once the GPU is done with them, and
+    // logs an error if the device goes away in between.
+    await device.queue.onSubmittedWorkDone();
+    sk.tick();
+    await device.queue.onSubmittedWorkDone();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    device.destroy();
+  };
+  return { sk, device, draw, dispose };
 };

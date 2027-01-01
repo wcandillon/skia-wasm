@@ -61,6 +61,15 @@ device.destroy();
 
 Fonts work as in a browser: read the file and pass its bytes to `sk.typeface()`. There are no system fonts.
 
+### Images
+
+`sk.image()` decodes a file. `sk.imageFromPixels()` makes an image of pixels you have already, in the format `image.readPixels()` returns, and `image.withMipmaps()` prepares an image to be drawn much smaller, with the `mipmap` sampling:
+
+```ts
+const image = sk.imageFromPixels(pixels, width, height).withMipmaps();
+canvas.drawImage(image, 0, 0, 64, 64, { sampling: "mipmap" });
+```
+
 ## On the CPU
 
 `Skia.initCPU()` takes the place of `Skia.init()`, and needs neither a GPU nor the `webgpu` package:

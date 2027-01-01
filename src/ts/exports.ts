@@ -13,6 +13,13 @@ export interface Exports {
   _sk_effect_create(sksl: number): number;
   _sk_effect_describe(handle: number): number;
   _sk_image_decode(bytes: number, length: number): number;
+  _sk_image_from_pixels(
+    pixels: number,
+    width: number,
+    height: number,
+    alpha: number
+  ): number;
+  _sk_image_with_mipmaps(handle: number): number;
   _sk_image_from_texture(cTexture: number, opaque: number): number;
   _sk_resource_release(handle: number): void;
   _sk_tick(): number;

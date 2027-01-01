@@ -50,6 +50,9 @@ class Context {
   // uploaded for Graphite.
   sk_sp<SkImage> makeDrawable(const sk_sp<SkImage>& image);
 
+  // The same image, with mipmaps.
+  sk_sp<SkImage> withMipmaps(const sk_sp<SkImage>& image);
+
   // Snaps everything recorded so far, whatever the surface, inserts the
   // recording and submits it: what a surface does when it is flushed.
   // The CPU has drawn already.

@@ -93,6 +93,14 @@ export type PathOp = Parameters<typeof pathOps>[0];
 export const pointModes = lookup("point mode", ["points", "lines", "polygon"]);
 export type PointMode = Parameters<typeof pointModes>[0];
 
+/** What the alpha of pixels is. */
+export const pixelAlphas = lookup("alpha", [
+  "unpremultiplied",
+  "premultiplied",
+  "opaque",
+]);
+export type PixelAlpha = Parameters<typeof pixelAlphas>[0];
+
 /** How an image is sampled when it is scaled. */
 export const samplings = lookup("sampling", [
   "nearest",

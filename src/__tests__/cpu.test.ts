@@ -4,6 +4,7 @@ import { PNG } from "pngjs";
 import type { Canvas, Skia } from "../ts";
 
 import { registerRoboto, setupCPU } from "./setup";
+import { testImages } from "./setup/images";
 import { scenes, SIZE } from "./setup/scenes";
 import { checkSnapshot } from "./setup/snapshots";
 
@@ -82,3 +83,5 @@ test("what belongs to a GPUDevice throws", () => {
   expect(() => sk.surface(texture)).toThrow("without a GPUDevice");
   expect(() => sk.texture(texture)).toThrow("without a GPUDevice");
 });
+
+testImages(() => sk);

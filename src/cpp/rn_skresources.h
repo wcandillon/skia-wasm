@@ -1,6 +1,6 @@
 /*
  * Assets of React Native Skia's SVGs and Skottie animations (rn_svg.cpp,
- * rn_skottie.cpp): bytes by name, and images that Graphite can draw.
+ * rn_skottie.cpp): bytes by name, and images that surfaces can draw.
  */
 #pragma once
 
@@ -11,7 +11,6 @@
 
 #include "include/core/SkData.h"
 #include "include/core/SkImage.h"
-#include "include/gpu/graphite/Image.h"
 #include "modules/skresources/include/SkResources.h"
 
 #include "context.h"
@@ -32,7 +31,8 @@ inline AssetMap assetsOf(const char* const* names,
   return assets;
 }
 
-// The frames of an image asset as textures: Graphite only draws GPU images.
+// The frames of an image asset as textures: Graphite only draws GPU images. On
+// the CPU, they stay in memory.
 class TextureImageAsset final : public skresources::ImageAsset {
  public:
   explicit TextureImageAsset(sk_sp<skresources::ImageAsset> asset)
@@ -46,8 +46,7 @@ class TextureImageAsset final : public skresources::ImageAsset {
       // The decoded frame is cached by the asset: upload it once.
       if (frame.image->uniqueID() != fFrameID || !fTexture) {
         fFrameID = frame.image->uniqueID();
-        fTexture = SkImages::TextureFromImage(
-            skwasm::Context::Get()->recorder(), frame.image.get());
+        fTexture = skwasm::Context::Get()->makeDrawable(frame.image);
       }
       frame.image = fTexture;
     }

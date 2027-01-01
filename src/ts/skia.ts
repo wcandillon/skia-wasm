@@ -16,7 +16,8 @@ import type {
   Shader,
   SweepGradientOptions,
 } from "./effects";
-import type { BlendModeName } from "./enums";
+import { pixelAlphas } from "./enums";
+import type { BlendModeName, PixelAlpha } from "./enums";
 import { loadModule } from "./load";
 import { allocateString, lastError, readString } from "./module";
 import type { ModuleFactory, WasmModule } from "./module";
@@ -561,6 +562,41 @@ export class Skia {
     const pointer = module._malloc(bytes.length);
     module.HEAPU8.set(bytes, pointer);
     const handle = module._sk_image_decode(pointer, bytes.length);
+    module._free(pointer);
+    if (handle === 0) {
+      throw new Error(lastError(module));
+    }
+    return new Image(this.runtime, handle);
+  }
+
+  /**
+   * An image of pixels in memory, which are copied: RGBA, a byte each, row by
+   * row. Unpremultiplied by default, as image.readPixels() returns them; the alpha
+   * of opaque pixels is ignored.
+   */
+  imageFromPixels(
+    pixels: Uint8Array | Uint8ClampedArray,
+    width: number,
+    height: number,
+    { alpha = "unpremultiplied" }: { alpha?: PixelAlpha } = {}
+  ) {
+    const { module } = this;
+    if (
+      !(Number.isInteger(width) && width > 0) ||
+      !(Number.isInteger(height) && height > 0) ||
+      pixels.length !== width * height * 4
+    ) {
+      throw new RangeError(
+        `An image of ${width}x${height} needs ${width * height * 4} bytes, got ${pixels.length}.`
+      );
+    }
+    const code = pixelAlphas(alpha);
+    const pointer = module._malloc(pixels.length);
+    if (pointer === 0) {
+      throw new Error("There is no memory for the pixels.");
+    }
+    module.HEAPU8.set(pixels, pointer);
+    const handle = module._sk_image_from_pixels(pointer, width, height, code);
     module._free(pointer);
     if (handle === 0) {
       throw new Error(lastError(module));
