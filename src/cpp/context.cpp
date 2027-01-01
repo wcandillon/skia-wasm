@@ -96,6 +96,12 @@ sk_sp<SkImage> Context::makeDrawable(const sk_sp<SkImage>& image) {
                    : image->makeRasterImage(nullptr);
 }
 
+sk_sp<SkImage> Context::withMipmaps(const sk_sp<SkImage>& image) {
+  return fRecorder ? SkImages::TextureFromImage(fRecorder.get(), image.get(),
+                                                {/*fMipmapped=*/true})
+                   : image->withDefaultMipmaps();
+}
+
 sk_sp<EffectResource> Context::effect(const char* sksl) {
   std::string source(sksl);
   auto found = fEffects.find(source);

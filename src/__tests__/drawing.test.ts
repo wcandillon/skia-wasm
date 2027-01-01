@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "@jest/globals";
 
 import { registerRoboto, setup } from "./setup";
 import type { Setup } from "./setup";
+import { testImages } from "./setup/images";
 import { scenes, SIZE } from "./setup/scenes";
 import { checkSnapshot } from "./setup/snapshots";
 
@@ -26,3 +27,5 @@ test("a difference is noticed", async () => {
     expect(different).toThrow("pixels differ");
   }
 });
+
+testImages(() => dawn.sk);

@@ -52,6 +52,7 @@ export type {
   ImageFormat,
   PaintStyleName,
   PathOp,
+  PixelAlpha,
   PointMode,
   Sampling,
   StampStyle,

@@ -29,7 +29,7 @@ export interface Setup {
     height: number,
     scene: (canvas: Library.Canvas) => void | Promise<void>
   ) => Promise<Pixels>;
-  dispose: () => void;
+  dispose: () => Promise<void>;
 }
 
 /** The files that are published, not the sources. */
@@ -126,5 +126,12 @@ export const setup = async (): Promise<Setup> => {
     return { width, height, data };
   };
 
-  return { sk, device, draw, dispose: () => device.destroy() };
+  const dispose = async () => {
+    // Skia logs an error for the uploads that are still pending.
+    while (sk.tick()) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    device.destroy();
+  };
+  return { sk, device, draw, dispose };
 };

@@ -10,11 +10,12 @@
 
 #include "include/core/SkColorSpace.h"
 #include "include/core/SkData.h"
+#include "include/core/SkPixmap.h"
 #include "include/gpu/graphite/BackendTexture.h"
 #include "include/gpu/graphite/Image.h"
 #include "include/gpu/graphite/dawn/DawnGraphiteTypes.h"
 
-#include "context.h"
+#include "immediate.h"
 
 using skwasm::Context;
 
@@ -125,6 +126,40 @@ EMSCRIPTEN_KEEPALIVE uint32_t sk_image_decode(const uint8_t* bytes,
     return 0;
   }
   return addImage(Context::Get()->makeDrawable(decoded));
+}
+
+// An image of RGBA pixels, row by row, which are copied. `alpha`: 0
+// unpremultiplied, 1 premultiplied, 2 opaque, which overwrites the alpha of
+// `pixels`: Skia would read it otherwise.
+EMSCRIPTEN_KEEPALIVE uint32_t sk_image_from_pixels(uint8_t* pixels,
+                                                   int width,
+                                                   int height,
+                                                   int alpha) {
+  const SkAlphaType alphaType = alpha == 2   ? kOpaque_SkAlphaType
+                                : alpha == 1 ? kPremul_SkAlphaType
+                                             : kUnpremul_SkAlphaType;
+  if (alphaType == kOpaque_SkAlphaType) {
+    const size_t size = static_cast<size_t>(width) * height * 4;
+    for (size_t i = 3; i < size; i += 4) {
+      pixels[i] = 255;
+    }
+  }
+  const SkPixmap pixmap(
+      SkImageInfo::Make(width, height, kRGBA_8888_SkColorType, alphaType,
+                        SkColorSpace::MakeSRGB()),
+      pixels, static_cast<size_t>(width) * 4);
+  return addImage(
+      Context::Get()->makeDrawable(SkImages::RasterFromPixmapCopy(pixmap)));
+}
+
+// Another image of the same pixels, with mipmaps.
+EMSCRIPTEN_KEEPALIVE uint32_t sk_image_with_mipmaps(uint32_t handle) {
+  sk_sp<SkImage> image = skwasm::imageOf(handle);
+  if (!image) {
+    skwasm::setError("The image was released.");
+    return 0;
+  }
+  return addImage(Context::Get()->withMipmaps(image));
 }
 
 // `texture` comes from WebGPU.importJsTexture(); its reference is taken over.
