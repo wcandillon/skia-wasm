@@ -123,7 +123,7 @@ export class Effect<U extends UniformKinds = UniformKinds> extends Resource {
   }
 }
 
-/** A GPU image: decoded and uploaded, or wrapping a texture of the page. */
+/** An image: decoded, a snapshot, or wrapping a texture of the page. */
 export class Image extends Resource {
   readonly width: number;
   readonly height: number;

@@ -7,8 +7,6 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
-import { create, globals } from "webgpu";
-
 import type * as Library from "../../ts";
 import type * as ModuleFile from "../../ts/skia-wasm";
 
@@ -29,16 +27,39 @@ export interface Setup {
   draw: (
     width: number,
     height: number,
-    scene: (canvas: Library.Canvas) => void
+    scene: (canvas: Library.Canvas) => void | Promise<void>
   ) => Promise<Pixels>;
   dispose: () => void;
 }
+
+/** The files that are published, not the sources. */
+const load = async () => {
+  const { Skia } = (await import(path.join(Lib, "index.js"))) as typeof Library;
+  const { default: factory } = (await import(
+    path.join(Lib, "skia-wasm.js")
+  )) as typeof ModuleFile;
+  // The module is built for the web, where it fetches its wasm.
+  const wasmBinary = fs.readFileSync(path.join(Lib, "skia-wasm.wasm"));
+  return { Skia, module: () => factory({ wasmBinary }) };
+};
+
+/** Skia on the CPU: without the webgpu package, which this doesn't load. */
+export const setupCPU = async () => {
+  const { Skia, module } = await load();
+  return Skia.initCPU({ module });
+};
+
+export const registerRoboto = (sk: Library.Skia) => {
+  const file = path.join(Root, "tests", "assets", "Roboto-Regular.ttf");
+  sk.registerFont(sk.typeface(fs.readFileSync(file)), "Roboto");
+};
 
 // Dawn lives as long as what create() returns. If that is collected while a
 // device is in use, the process crashes.
 let gpu: GPU | undefined;
 
 export const setup = async (): Promise<Setup> => {
+  const { create, globals } = await import("webgpu");
   // GPUBufferUsage and the classes, which the glue of Emscripten looks for.
   Object.assign(globalThis, globals);
   gpu = create([]);
@@ -59,17 +80,8 @@ export const setup = async (): Promise<Setup> => {
     errors.push(event.error.message);
   });
 
-  // The files that are published, not the sources.
-  const library = (await import(path.join(Lib, "index.js"))) as typeof Library;
-  const { default: factory } = (await import(
-    path.join(Lib, "skia-wasm.js")
-  )) as typeof ModuleFile;
-  // The module is built for the web, where it fetches its wasm.
-  const wasmBinary = fs.readFileSync(path.join(Lib, "skia-wasm.wasm"));
-  const sk = await library.Skia.init({
-    device,
-    module: () => factory({ wasmBinary }),
-  });
+  const { Skia, module } = await load();
+  const sk = await Skia.init({ device, module });
 
   const draw: Setup["draw"] = async (width, height, scene) => {
     const texture = device.createTexture({
@@ -82,7 +94,7 @@ export const setup = async (): Promise<Setup> => {
     });
     const surface = sk.surface(texture);
     surface.setClearColor(1, 1, 1, 1);
-    scene(surface.getCanvas());
+    await scene(surface.getCanvas());
     surface.flush();
 
     // Rows of a copy are aligned to 256 bytes.

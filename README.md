@@ -95,6 +95,7 @@ What it covers:
 - **Shaders:** linear, radial, conical and sweep gradients, images, pictures, noise, blends, and runtime effects with uniforms and children.
 - **Filters and effects:** color filters, image filters, mask filters and path effects.
 - **Text:** typefaces from bytes, fonts, metrics, glyphs, text blobs, and paragraphs with styled spans.
+- **Without a GPU:** `Skia.initCPU()` draws to offscreen surfaces on the CPU, with no WebGPU.
 - **Surfaces and export:** canvases, textures of the page, offscreen surfaces, snapshots, reading pixels, and encoding PNG, JPEG and WebP.
 
 Left out of this API for now: vertices and atlases, placeholders and font fallback in paragraphs, SVG documents and Skottie. The module has exports for all of them, written for React Native Skia's web API (`src/cpp/rn_*.cpp`), but no TypeScript wrappers yet.
@@ -106,7 +107,7 @@ Left out of this API for now: vertices and atlases, placeholders and font fallba
 - `src/ts/`: one file per kind of object (`canvas.ts`, `paint.ts`, `path.ts`, `effects.ts`, `text.ts`, `picture.ts`), with `color.ts` for CSS colors and `native.ts` for lifetimes.
 - `src/ts/exports.ts`: the typed list of the C exports, written by `yarn generate-exports` from `src/cpp`, so that a call with the wrong number of arguments does not compile.
 - `tests/`: a page with a tile per feature, checked by reading pixels back with WebGPU.
-- `src/__tests__/`: scenes drawn by the built package in Node, on Dawn ([webgpu](https://www.npmjs.com/package/webgpu)), and compared by jest with the PNGs of `src/__tests__/snapshots`.
+- `src/__tests__/`: scenes drawn by the built package in Node, on Dawn ([webgpu](https://www.npmjs.com/package/webgpu)), and compared by jest with the PNGs of `src/__tests__/snapshots`. The same scenes are drawn on the CPU and compared with those of `snapshots/cpu`.
 - `bench/`: four scenes drawn by `canvaskit-wasm` and by this library, in Chrome on this machine or on a phone over adb. `bench/results/` holds the runs that [BENCHMARK.md](./BENCHMARK.md) reports.
 - `docs/`: the documentation site: two guides, then examples. Its home page is drawn by the library: Skia draws the page into two textures and a WebGPU pass draws a ribbon between them, over the page and behind the word "Skia", the subtitle and the buttons (`docs/hero/hero.ts`). `docs/examples/` holds one module per example, type checked and linted with the rest of the repository. The site itself is a standalone project (`cd docs && yarn install && yarn dev`).
 
@@ -175,7 +176,7 @@ Dawn itself is not in the archives. The browser implements WebGPU; `emdawnwebgpu
 
 - Storage buffers and immediates are on, where Skia turns them off in wasm builds: storage buffers whenever the device has four per stage, immediates whenever it reports `maxImmediateSize` (Chrome 149 and later). React Native Skia's `graphite-wasm-storage-buffers-immediates.patch` does it, from `skia-wasm-m158a` on.
 - The Graphite context is created without a tick function, so it never blocks: no Asyncify, no JSPI. Synchronous readbacks are not available; GPU work completes from the browser's event loop.
-- Graphite only draws GPU images. A CPU image needs `SkImages::TextureFromImage()`.
+- Graphite only draws GPU images. A CPU image needs `SkImages::TextureFromImage()`: `Context::makeDrawable()` does it, or leaves the image in memory when Skia draws on the CPU. An instance is one or the other.
 - There are no system fonts. Typefaces come from bytes, through `SkFontMgr_New_Custom_Empty()`.
 - No pthreads.
 

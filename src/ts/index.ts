@@ -1,5 +1,5 @@
 export { OffscreenSurface, Skia, Surface } from "./skia";
-export type { InitOptions, SurfaceOptions } from "./skia";
+export type { InitCPUOptions, InitOptions, SurfaceOptions } from "./skia";
 
 export { Canvas } from "./canvas";
 export type { DrawImageOptions, SaveLayerOptions } from "./canvas";

@@ -9,6 +9,7 @@
 #include "include/gpu/graphite/BackendTexture.h"
 #include "include/gpu/graphite/ContextOptions.h"
 #include "include/gpu/graphite/GraphiteTypes.h"
+#include "include/gpu/graphite/Image.h"
 #include "include/gpu/graphite/Recording.h"
 #include "include/gpu/graphite/Surface.h"
 #include "include/gpu/graphite/dawn/DawnBackendContext.h"
@@ -67,6 +68,34 @@ bool Context::Init(WGPUDevice cDevice) {
   return true;
 }
 
+bool Context::InitCPU() {
+  if (gContext) {
+    setError("The module already has a context.");
+    return false;
+  }
+  gContext = new Context();
+  return true;
+}
+
+sk_sp<SkSurface> Context::makeSurface(const SkImageInfo& info) {
+  sk_sp<SkSurface> surface =
+      fRecorder ? SkSurfaces::RenderTarget(fRecorder.get(), info)
+                : SkSurfaces::Raster(info);
+  if (!surface) {
+    setError("Skia did not create the surface.");
+  }
+  return surface;
+}
+
+sk_sp<SkImage> Context::makeDrawable(const sk_sp<SkImage>& image) {
+  if (!image) {
+    return nullptr;
+  }
+  // On the CPU, decodes now: a file that is cut short fails here on both.
+  return fRecorder ? SkImages::TextureFromImage(fRecorder.get(), image.get())
+                   : image->makeRasterImage(nullptr);
+}
+
 sk_sp<EffectResource> Context::effect(const char* sksl) {
   std::string source(sksl);
   auto found = fEffects.find(source);
@@ -92,6 +121,9 @@ void Context::forgetEffect(const EffectResource* effect) {
 }
 
 bool Context::submit() {
+  if (!fRecorder) {
+    return true;
+  }
   std::unique_ptr<skgpu::graphite::Recording> recording = fRecorder->snap();
   if (!recording) {
     setError("Graphite did not snap a recording.");
@@ -112,6 +144,9 @@ bool Context::submit() {
 }
 
 bool Context::tick() {
+  if (!fContext) {
+    return false;
+  }
   fContext->checkAsyncWorkCompletion();
   return fContext->hasUnfinishedGpuWork();
 }

@@ -54,13 +54,15 @@ EMSCRIPTEN_KEEPALIVE Frame* sk_frame_begin(WGPUTexture cTexture,
   context->tick();
   Frame* frame = new Frame();
   frame->texture = wgpu::Texture::Acquire(cTexture);
-  frame->surface = SkSurfaces::WrapBackendTexture(
-      context->recorder(),
-      skgpu::graphite::BackendTextures::MakeDawn(frame->texture.Get()),
-      SkColorSpace::MakeSRGB(), nullptr);
+  if (context->recorder()) {
+    frame->surface = SkSurfaces::WrapBackendTexture(
+        context->recorder(),
+        skgpu::graphite::BackendTextures::MakeDawn(frame->texture.Get()),
+        SkColorSpace::MakeSRGB(), nullptr);
+  }
   if (!frame->surface) {
     delete frame;
-    skwasm::setError("Graphite cannot draw into this texture.");
+    skwasm::setError("Skia cannot draw into this texture.");
     return nullptr;
   }
   frame->surface->getCanvas()->clear(SkColor4f{r, g, b, a});
@@ -78,16 +80,13 @@ EMSCRIPTEN_KEEPALIVE int sk_frame_end(Frame* frame) {
   return submitted ? 1 : 0;
 }
 
-// A surface that Graphite owns the texture of.
+// A surface that is not shown: a texture of Graphite, or memory on the CPU.
 EMSCRIPTEN_KEEPALIVE SkSurface* sk_offscreen_new(int width, int height) {
-  sk_sp<SkSurface> surface = SkSurfaces::RenderTarget(
-      Context::Get()->recorder(),
-      SkImageInfo::Make(width, height, kRGBA_8888_SkColorType,
-                        kPremul_SkAlphaType, SkColorSpace::MakeSRGB()));
-  if (!surface) {
-    skwasm::setError("Graphite did not create the surface.");
-  }
-  return surface.release();
+  return Context::Get()
+      ->makeSurface(SkImageInfo::Make(width, height, kRGBA_8888_SkColorType,
+                                      kPremul_SkAlphaType,
+                                      SkColorSpace::MakeSRGB()))
+      .release();
 }
 
 EMSCRIPTEN_KEEPALIVE SkCanvas* sk_offscreen_canvas(SkSurface* surface) {

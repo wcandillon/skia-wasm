@@ -1,6 +1,7 @@
 /*
  * Images. An image is a handle of the store. Pixels are read back
- * asynchronously: nothing here can wait for the GPU.
+ * asynchronously: nothing here can wait for the GPU. On the CPU, they are there
+ * right away, through the same functions.
  */
 #include <cstdint>
 #include <cstring>
@@ -71,6 +72,13 @@ EMSCRIPTEN_KEEPALIVE uint32_t sk_image_read_pixels(uint32_t handle) {
       SkImageInfo::Make(image->width(), image->height(),
                         kRGBA_8888_SkColorType, kUnpremul_SkAlphaType,
                         SkColorSpace::MakeSRGB());
+  if (!context->graphite()) {
+    const size_t rowBytes = static_cast<size_t>(readback.width) * 4;
+    readback.pixels.resize(rowBytes * readback.height);
+    readback.status =
+        image->readPixels(info, readback.pixels.data(), rowBytes, 0, 0) ? 1 : 2;
+    return id;
+  }
   context->graphite()->asyncRescaleAndReadPixels(
       image.get(), info, SkIRect::MakeWH(image->width(), image->height()),
       SkImage::RescaleGamma::kSrc, SkImage::RescaleMode::kNearest,
